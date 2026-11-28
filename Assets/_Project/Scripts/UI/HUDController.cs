@@ -456,7 +456,7 @@ namespace Lumen.UI
             bool playable = GameManager.Instance != null && GameManager.Instance.CurrentState == GameState.Playing
                             && !EventBus.MinigameActive;
             if (EventBus.MinigameActive)
-                SetObjective("Atravesse o centro de cada anel. Se encostar, é só tentar de novo.");
+                SetObjective("Atravesse o centro de cada anel antes do tempo acabar. Encostar custa segundos.");
             bool show = _navigationActive && playable && _navigationTarget != null;
 
             if (!show)

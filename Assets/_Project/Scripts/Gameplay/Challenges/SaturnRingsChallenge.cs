@@ -8,9 +8,11 @@ using Lumen.Gameplay.Effects;
 namespace Lumen.Gameplay.Challenges
 {
     /// <summary>
-    /// Minigame de Saturno: atravessar uma fila de aneis luminosos pelo CENTRO. Se a nave passa
-    /// longe demais do centro ela "encosta" no anel: o anel pisca em vermelho, toca o som de erro
-    /// e a nave volta um pouco antes dele para tentar de novo (nunca perde a partida).
+    /// Minigame de Saturno: atravessar uma fila de aneis luminosos pelo CENTRO antes do tempo
+    /// acabar. Se a nave passa longe demais do centro ela "encosta" no anel: o anel pisca em
+    /// vermelho, toca o som de erro, o cronometro perde alguns segundos e a nave volta um pouco
+    /// antes dele para tentar de novo. Se o tempo zera, o trajeto REINICIA do primeiro anel com o
+    /// cronometro cheio - o jogador nunca perde a partida, so repete o percurso.
     /// Ao passar pelo ultimo anel chama onCompleted - o fragmento, a energia e a seta ficam a
     /// cargo do PlanetApproachTrigger, como no quiz.
     ///
@@ -54,12 +56,14 @@ namespace Lumen.Gameplay.Challenges
         private LumenController _lumen;
         private LumenEnergySystem _energy;
         private Vector3 _prevPos;
+        private float _timeLeft;
         private float _messageTimer;
         private string _message = "";
         private Color _messageColor = Color.white;
 
         private Canvas _canvas;
         private Text _counter;
+        private Text _timerText;
         private Text _messageText;
 
         /// <summary>O planeta: o corredor corre em volta dele (tangente), nunca para dentro dele.</summary>
@@ -94,7 +98,8 @@ namespace Lumen.Gameplay.Challenges
             _prevPos = _ship.position;
             _running = true;
             _messageTimer = 0f;
-            ShowMessage("Atravesse o centro de cada anel!", Color.white, 4f);
+            _timeLeft = GameTuning.SaturnTimeLimit;
+            ShowMessage($"Atravesse o centro de cada anel em {GameTuning.SaturnTimeLimit:F0} segundos!", Color.white, 4f);
             RefreshColors();
 
             EventBus.SetMinigameActive(true);
@@ -169,8 +174,10 @@ namespace Lumen.Gameplay.Challenges
 
             _counter = NewText(go.transform, "Counter", GameTuning.HudObjectiveFontSize + 6,
                 new Vector2(0.36f, 0.90f), new Vector2(0.78f, 0.99f), new Color(1f, 0.88f, 0.40f));
+            _timerText = NewText(go.transform, "Timer", GameTuning.HudObjectiveFontSize + 10,
+                new Vector2(0.36f, 0.83f), new Vector2(0.78f, 0.92f), Color.white);
             _messageText = NewText(go.transform, "Message", GameTuning.HudObjectiveFontSize,
-                new Vector2(0.30f, 0.80f), new Vector2(0.84f, 0.90f), Color.white);
+                new Vector2(0.30f, 0.72f), new Vector2(0.84f, 0.82f), Color.white);
         }
 
         private static Text NewText(Transform parent, string name, int size, Vector2 min, Vector2 max, Color color)
@@ -210,6 +217,7 @@ namespace Lumen.Gameplay.Challenges
             }
 
             KeepFuel();
+            TickClock();
             CheckGateCrossing();
             AnimateGates();
             UpdateTexts();
@@ -222,6 +230,36 @@ namespace Lumen.Gameplay.Challenges
         {
             if (_energy != null && _energy.CurrentEnergy < GameTuning.SaturnMinFuel)
                 _energy.Refill(GameTuning.SaturnMinFuel - _energy.CurrentEnergy);
+        }
+
+        /// <summary>Conta o tempo do desafio. Ao zerar, reinicia o trajeto do primeiro anel.</summary>
+        private void TickClock()
+        {
+            if (_timeLeft <= 0f) return;
+
+            _timeLeft -= Time.deltaTime;
+            if (_timeLeft > 0f) return;
+
+            _timeLeft = 0f;
+            EventBus.RaiseAnswerIncorrect();
+            RestartRun();
+        }
+
+        /// <summary>Tempo esgotado: todos os aneis voltam a valer e a nave recomeca o corredor.</summary>
+        private void RestartRun()
+        {
+            foreach (var g in _gates)
+            {
+                g.Done = false;
+                g.Flash = 0f;
+                g.PassedFade = 0f;
+                if (g.Root != null) g.Root.gameObject.SetActive(true);
+            }
+
+            _current = 0;
+            RefreshColors();
+            Respawn(_gates[0], "Tempo esgotado! Recomeçando o trajeto.");
+            _timeLeft = GameTuning.SaturnTimeLimit;
         }
 
         private void CheckGateCrossing()
@@ -265,7 +303,8 @@ namespace Lumen.Gameplay.Challenges
                 return;
             }
 
-            ShowMessage("Muito bem! Próximo anel.", new Color(0.7f, 1f, 0.75f), 2f);
+            ShowMessage(_current == _gates.Length - 1 ? "Último anel!" : "Muito bem! Próximo anel.",
+                        new Color(0.7f, 1f, 0.75f), 2f);
             RefreshColors();
         }
 
@@ -273,7 +312,8 @@ namespace Lumen.Gameplay.Challenges
         {
             gate.Flash = 0.7f;
             EventBus.RaiseAnswerIncorrect(); // som de erro
-            Respawn(gate, "Encostou no anel! Tente de novo, sem pressa.");
+            _timeLeft = Mathf.Max(0.5f, _timeLeft - GameTuning.SaturnHitPenalty);
+            Respawn(gate, $"Encostou no anel!  -{GameTuning.SaturnHitPenalty:F0} s");
         }
 
         /// <summary>Devolve a nave para tras do anel atual, parada e alinhada com o corredor.</summary>
@@ -296,6 +336,7 @@ namespace Lumen.Gameplay.Challenges
         private void Finish()
         {
             _running = false;
+            Debug.Log($"[LUMEN] Anéis de Saturno concluídos com {_timeLeft:F1} s de sobra.");
             EventBus.SetMinigameActive(false);
 
             // Fica em Challenge: a nave espera parada enquanto o fragmento voa ate ela
@@ -380,6 +421,7 @@ namespace Lumen.Gameplay.Challenges
 
         private void UpdateTexts()
         {
+            UpdateTimerText();
             if (_counter == null || _current >= _gates.Length) return;
 
             Gate gate = _gates[_current];
@@ -400,6 +442,20 @@ namespace Lumen.Gameplay.Challenges
             {
                 _messageText.text = "";
             }
+        }
+
+        /// <summary>Cronometro no topo: branco normalmente, vermelho e pulsando no fim do tempo.</summary>
+        private void UpdateTimerText()
+        {
+            if (_timerText == null) return;
+
+            int seconds = Mathf.CeilToInt(Mathf.Max(0f, _timeLeft));
+            _timerText.text = $"TEMPO  {seconds / 60:00}:{seconds % 60:00}";
+
+            bool urgent = _timeLeft <= GameTuning.SaturnTimeWarning;
+            _timerText.color = urgent ? Hit : new Color(0.85f, 0.95f, 1f);
+            float scale = urgent ? 1f + 0.08f * Mathf.Sin(Time.time * 8f) : 1f;
+            _timerText.rectTransform.localScale = Vector3.one * scale;
         }
 
         private void OnDisable()

@@ -104,8 +104,11 @@ quiz da Terra, que abre a **tela de final de jogo**: resumo do sinal e dos fragm
 as curiosidades coletadas e os botões **Jogar novamente** e **Sair**.
 
 Em **Saturno** não há quiz: o jogador pilota o LUMEN por um corredor de 5 anéis luminosos e precisa passar
-pelo centro de cada um. Encostar no anel só devolve a nave um pouco antes dele (sem punição); passando
-pelo último, o fragmento é coletado como nos outros planetas.
+pelo centro de cada um **antes do tempo acabar**. O HUD mostra um cronômetro de 50 segundos, que fica
+vermelho e pulsa nos 12 segundos finais. Encostar num anel devolve a nave um pouco antes dele e custa
+4 segundos; se o tempo zera, o trajeto recomeça do primeiro anel com o cronômetro cheio — nunca se perde
+a partida. Passando pelo último anel, o fragmento é coletado como nos outros planetas. Os números ficam em
+`GameTuning` (`SaturnTimeLimit`, `SaturnHitPenalty`, `SaturnTimeWarning`).
 
 ## Rodando o jogo
 

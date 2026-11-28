@@ -77,6 +77,9 @@ namespace Lumen.Core
         public const float SaturnGateSpacing = 130f;
         public const float SaturnRespawnBehind = 60f;     // apos errar, a nave volta tantos metros antes do anel
         public const float SaturnLeashDistance = 450f;    // longe demais do corredor: volta para o anel atual
+        public const float SaturnTimeLimit = 50f;         // tempo total para atravessar os 5 aneis
+        public const float SaturnHitPenalty = 4f;         // segundos perdidos ao encostar num anel
+        public const float SaturnTimeWarning = 12f;       // abaixo disso o cronometro fica vermelho e pulsa
         public const float SaturnMinFuel = 15f;           // durante o minigame o tanque nao zera (resgate teletransportaria a nave)
 
         // --- HUD: preenchimento animado da barra de combustivel (pontos de % por segundo) ---
